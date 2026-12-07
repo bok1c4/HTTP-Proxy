@@ -1,4 +1,5 @@
 #include "../headers/proxy_server.h"
+#include "../headers/relay.h"
 #include <arpa/inet.h>
 #include <cstring>
 #include <iostream>
@@ -45,9 +46,8 @@ void ProxyServer::Start() {
 
     std::cout << "PROXY Server: Client connected!" << std::endl;
 
+    // HandleConnection closes client_socket.
     HandleConnection(client_socket);
-
-    close(client_socket);
   }
 }
 
@@ -63,7 +63,7 @@ void ProxyServer::HandleConnection(int clientSocket) {
     return;
   }
 
-  sockaddr_in serverAddress;
+  sockaddr_in serverAddress{};
   serverAddress.sin_family = AF_INET;
   serverAddress.sin_port = htons(points_to);
   inet_pton(AF_INET, httpServerIP.c_str(), &serverAddress.sin_addr);
@@ -79,18 +79,7 @@ void ProxyServer::HandleConnection(int clientSocket) {
     return;
   }
 
-  char buffer[4096];
-  while (true) {
-    int bytesRead = recv(clientSocket, buffer, sizeof(buffer), 0);
-    if (bytesRead <= 0)
-      break;
-    send(outgoingSocket, buffer, bytesRead, 0);
-
-    bytesRead = recv(outgoingSocket, buffer, sizeof(buffer), 0);
-    if (bytesRead <= 0)
-      break;
-    send(clientSocket, buffer, bytesRead, 0);
-  }
+  relay(clientSocket, outgoingSocket);
 
   close(outgoingSocket);
   close(clientSocket);
