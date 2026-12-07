@@ -13,7 +13,8 @@ SRCS = $(SRC_DIR)/main.cpp \
        $(SRC_DIR)/http_server.cpp \
        $(SRC_DIR)/http_sockets.cpp \
        $(SRC_DIR)/utils.cpp \
-       $(PROXY_DIR)/proxy.cpp
+       $(PROXY_DIR)/proxy.cpp \
+       $(PROXY_DIR)/relay.cpp
 
 OBJS = $(SRCS:.cpp=.o)
 
@@ -52,9 +53,13 @@ $(TEST_BIN_DIR)/test_utils: tests/test_utils.cpp tests/check.h $(SRC_DIR)/utils.
 $(TEST_BIN_DIR)/test_http_server: tests/test_http_server.cpp tests/check.h $(SRC_DIR)/http_server.o | $(TEST_BIN_DIR)
 	$(CC) $(CFLAGS) -o $@ tests/test_http_server.cpp $(SRC_DIR)/http_server.o
 
-test: $(TEST_BIN_DIR)/test_utils $(TEST_BIN_DIR)/test_http_server
+$(TEST_BIN_DIR)/test_relay: tests/test_relay.cpp tests/check.h $(PROXY_DIR)/relay.o | $(TEST_BIN_DIR)
+	$(CC) $(CFLAGS) -pthread -o $@ tests/test_relay.cpp $(PROXY_DIR)/relay.o
+
+test: $(TEST_BIN_DIR)/test_utils $(TEST_BIN_DIR)/test_http_server $(TEST_BIN_DIR)/test_relay
 	$(TEST_BIN_DIR)/test_utils
 	$(TEST_BIN_DIR)/test_http_server
+	$(TEST_BIN_DIR)/test_relay
 
 # End-to-end: the whole chain, with curl
 e2e: build
