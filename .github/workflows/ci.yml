@@ -15,9 +15,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The Makefile builds with clang++, which the runner image provides.
+      # The Makefile builds with clang++, which the runner image provides,
+      # and links OpenSSL's libcrypto.
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libssl-dev
       - run: clang++ --version
       - run: make
       - run: make test
-      # The whole chain: two hops and the HTTP server, requests sent with curl.
+      # The whole chain with 1, 2 and 5 hops, requests sent with curl.
       - run: make e2e

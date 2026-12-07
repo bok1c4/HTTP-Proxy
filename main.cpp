@@ -1,5 +1,6 @@
 #include "./headers/http_server.h"
 #include "./headers/http_sockets.h"
+#include "./headers/onion.h"
 #include "./headers/proxy_server.h"
 #include "./headers/utils.h"
 #include <iostream>
@@ -39,6 +40,14 @@ int main() {
     // unwinding would call std::terminate instead.
     int server_socket = sockets.createServerSocket();
 
+    // One pair of keys per hop. All hops are threads of this process, so
+    // the entry gets the later hops' keys in memory; there is no key
+    // exchange over the network.
+    std::vector<onion::HopKeys> keys;
+    for (int i = 0; i < numHops; ++i) {
+      keys.push_back(onion::generateHopKeys());
+    }
+
     std::vector<std::unique_ptr<ProxyServer>> proxyServers;
     while (!ports.empty()) {
       int current_port = ports.front();
@@ -53,6 +62,7 @@ int main() {
       // Each hop forwards to the next hop; the last one to the HTTP server.
       proxy_server->setPointToIp("127.0.0.1");
       proxy_server->setPointToPort(ports.empty() ? 8080 : ports.front());
+      proxy_server->setLayers(onion::layersForHop(proxyServers.size(), keys));
 
       proxyServers.push_back(std::move(proxy_server));
     }

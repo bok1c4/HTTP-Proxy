@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
-# End-to-end test: starts bin/main with two hops, sends requests to the
-# first hop with curl and checks what comes back through the chain.
-# Run from the repository root after `make`.
+# End-to-end test: starts bin/main with HOPS hops (first argument,
+# default 2), sends requests to the first hop with curl and checks what
+# comes back through the chain. Run from the repository root after `make`.
 set -euo pipefail
 
+HOPS=${1:-2}
 BIN=./bin/main
 LOG=$(mktemp)
 trap 'kill "$PID" 2>/dev/null || true; rm -f "$LOG"' EXIT
 
 # The program asks for the number of hops on stdin.
-echo 2 | "$BIN" >"$LOG" 2>&1 &
+echo "$HOPS" | "$BIN" >"$LOG" 2>&1 &
 PID=$!
 
 # The third line of output lists the generated ports, first hop first.
@@ -47,10 +48,10 @@ if [ "$fail" -ne 0 ]; then
   cat "$LOG" >&2
   exit 1
 fi
-# Both hops carried the requests.
-grep -c "PROXY Server: Client connected!" "$LOG" | grep -qx 8 || {
-  echo "expected 8 hop connections (4 requests x 2 hops)" >&2
+# Every hop carried every request.
+grep -c "PROXY Server: Client connected!" "$LOG" | grep -qx $((4 * HOPS)) || {
+  echo "expected $((4 * HOPS)) hop connections (4 requests x $HOPS hops)" >&2
   cat "$LOG" >&2
   exit 1
 }
-echo "e2e passed"
+echo "e2e passed with $HOPS hop(s)"
