@@ -3,6 +3,8 @@
 #include "./headers/proxy_server.h"
 #include "./headers/utils.h"
 #include <iostream>
+#include <limits>
+#include <memory>
 #include <ostream>
 #include <queue>
 #include <stdexcept>
@@ -31,12 +33,13 @@ int main() {
     std::queue<int> ports = utils::generatePorts(numHops, reservedPorts);
     utils::printPorts(ports);
 
+    // Open every listening socket before starting any thread. If a bind
+    // fails (a port already in use), the exception reaches the catch below
+    // with no thread running; a joinable std::thread being destroyed during
+    // unwinding would call std::terminate instead.
     int server_socket = sockets.createServerSocket();
-    std::thread httpThread([&]() { http_server.runServer(server_socket); });
 
-    std::vector<std::thread> proxyThreads;
     std::vector<std::unique_ptr<ProxyServer>> proxyServers;
-
     while (!ports.empty()) {
       int current_port = ports.front();
       ports.pop();
@@ -47,19 +50,19 @@ int main() {
       proxy_server->setSocket(
           sockets.createProxySocket("127.0.0.1", current_port));
 
-      if (ports.empty()) {
-        proxy_server->setPointToIp("127.0.0.1");
-        proxy_server->setPointToPort(8080);
-      } else {
-        int next_port = ports.front();
-        proxy_server->setPointToIp("127.0.0.1");
-        proxy_server->setPointToPort(next_port);
-      }
-
-      proxyThreads.emplace_back(
-          [server = std::move(proxy_server)]() { server->Start(); });
+      // Each hop forwards to the next hop; the last one to the HTTP server.
+      proxy_server->setPointToIp("127.0.0.1");
+      proxy_server->setPointToPort(ports.empty() ? 8080 : ports.front());
 
       proxyServers.push_back(std::move(proxy_server));
+    }
+
+    std::thread httpThread([&]() { http_server.runServer(server_socket); });
+
+    std::vector<std::thread> proxyThreads;
+    for (auto &server : proxyServers) {
+      ProxyServer *hop = server.get();
+      proxyThreads.emplace_back([hop]() { hop->Start(); });
     }
 
     for (auto &t : proxyThreads) {

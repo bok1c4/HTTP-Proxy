@@ -27,8 +27,12 @@ int main() {
       std::unordered_set<int> unique = drain(ports);
       CHECK(static_cast<int>(unique.size()) == hops);
 
-      // Never the HTTP server's port.
+      // Never the HTTP server's port, and always a port a normal user can
+      // bind: not 0, not below 1024.
       CHECK(unique.count(8080) == 0);
+      for (int port : unique) {
+        CHECK(port >= utils::MIN_PORT && port <= utils::MAX_PORT);
+      }
     }
   }
 
