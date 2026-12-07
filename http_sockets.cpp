@@ -4,7 +4,9 @@
 #include <cstdlib>
 #include <iostream>
 #include <netinet/in.h>
+#include <stdexcept>
 #include <sys/socket.h>
+#include <unistd.h>
 
 int HttpSocket::createServerSocket() {
   // Create server socket
@@ -13,8 +15,13 @@ int HttpSocket::createServerSocket() {
     throw std::runtime_error("Socket creation failed");
   }
 
+  // Allow a restart to bind the port again while old connections are in
+  // TIME_WAIT.
+  int reuse = 1;
+  setsockopt(serverSocket, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse));
+
   // Set up server address struct
-  sockaddr_in serverAddress;
+  sockaddr_in serverAddress{};
   serverAddress.sin_family = AF_INET;   // IPv4
   serverAddress.sin_port = htons(8080); // Port 8080
   serverAddress.sin_addr.s_addr = INADDR_ANY;
@@ -24,6 +31,7 @@ int HttpSocket::createServerSocket() {
                           sizeof(serverAddress));
   if (binded_value != 0) {
     std::cerr << "Bind error, binded value: " << binded_value << std::endl;
+    close(serverSocket);
     throw std::runtime_error("Socket binding failed");
   }
 
@@ -31,6 +39,7 @@ int HttpSocket::createServerSocket() {
   int listen_value = listen(serverSocket, 5);
   if (listen_value != 0) {
     std::cerr << "Listen error, listen value: " << listen_value << std::endl;
+    close(serverSocket);
     throw std::runtime_error("Server failed to listen");
   }
 
@@ -44,8 +53,13 @@ int HttpSocket::createProxySocket(std::string ipaddr, int port) {
     throw std::runtime_error("Socket creation failed");
   }
 
+  // Allow a restart to bind the port again while old connections are in
+  // TIME_WAIT.
+  int reuse = 1;
+  setsockopt(serverSocket, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse));
+
   // Set up server address struct
-  sockaddr_in serverAddress;
+  sockaddr_in serverAddress{};
   serverAddress.sin_family = AF_INET; // IPv4
   serverAddress.sin_port = htons(port);
 
@@ -59,7 +73,8 @@ int HttpSocket::createProxySocket(std::string ipaddr, int port) {
                           sizeof(serverAddress));
   if (binded_value != 0) {
     std::cerr << "Bind error, binded value: " << binded_value
-              << "port: " << port << std::endl;
+              << " port: " << port << std::endl;
+    close(serverSocket);
     throw std::runtime_error("Socket binding failed");
   }
 
@@ -67,6 +82,7 @@ int HttpSocket::createProxySocket(std::string ipaddr, int port) {
   int listen_value = listen(serverSocket, 5);
   if (listen_value != 0) {
     std::cerr << "Listen error, listen value: " << listen_value << std::endl;
+    close(serverSocket);
     throw std::runtime_error("Server failed to listen");
   }
 
