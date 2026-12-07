@@ -19,3 +19,5 @@ jobs:
       - run: clang++ --version
       - run: make
       - run: make test
+      # The whole chain: two hops and the HTTP server, requests sent with curl.
+      - run: make e2e

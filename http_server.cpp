@@ -8,6 +8,36 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
+static const char *const CONTENT_DIR = "content/";
+
+PageChoice HttpServer::choosePage(const std::string &request) {
+  // The request line is "METHOD SP TARGET SP VERSION".
+  std::string line = request.substr(0, request.find("\r\n"));
+  size_t methodEnd = line.find(' ');
+  std::string method = line.substr(0, methodEnd);
+
+  if (method != "GET") {
+    return {405, "Method Not Allowed", ""};
+  }
+
+  std::string target = "/";
+  if (methodEnd != std::string::npos) {
+    size_t start = methodEnd + 1;
+    size_t end = line.find(' ', start);
+    target = line.substr(start, end == std::string::npos ? std::string::npos
+                                                         : end - start);
+  }
+
+  if (target == "/") {
+    return {200, "OK", "index.html"};
+  } else if (target == "/about") {
+    return {200, "OK", "about.html"};
+  } else if (target == "/contact") {
+    return {200, "OK", "contact.html"};
+  }
+  return {404, "Not Found", "404.html"};
+}
+
 void HttpServer::runServer(int serverSocket) {
   if (serverSocket == -1) {
     std::cerr << "Invalid HTTP socket file descriptor!" << std::endl;
@@ -42,57 +72,37 @@ void HttpServer::runServer(int serverSocket) {
 
     requestBuffer[bytesRead] = '\0';
 
-    std::string request(requestBuffer);
-    std::string requestedPath = "/";
+    PageChoice page = choosePage(std::string(requestBuffer));
 
-    // std::cout << request;
-
-    size_t pos = request.find("GET ");
-
-    if (pos != std::string::npos) {
-      size_t start = pos + 4;
-      size_t end = request.find(" ", start);
-      requestedPath = request.substr(start, end - start);
+    // Pages are read from content/ under the directory the program is
+    // started from: run it from the repository root. A 405 has no body.
+    std::string htmlContent;
+    if (!page.file.empty()) {
+      std::string pagePath = std::string(CONTENT_DIR) + page.file;
+      std::ifstream htmlFile(pagePath);
+      if (htmlFile.is_open()) {
+        std::ostringstream buffer;
+        buffer << htmlFile.rdbuf();
+        htmlContent = buffer.str();
+      } else {
+        std::cerr << "Failed to open " << pagePath << std::endl;
+        page = {500, "Internal Server Error", ""};
+      }
     }
-
-    std::string projectPath = "/home/bok1c4/Projects/Web-Service/content/";
-    std::string file = "";
-
-    if (requestedPath == "/") {
-      file = "index.html";
-    } else if (requestedPath == "/about") {
-      file = "about.html";
-    } else if (requestedPath == "/contact") {
-      file = "contact.html";
-    } else {
-      file = "404.html";
-    }
-
-    projectPath += file;
-
-    // Read the custom HTML file
-    std::ifstream htmlFile(projectPath);
-    if (!htmlFile.is_open()) {
-      std::cerr << "Failed to open HTML file!" << std::endl;
-      close(client_socket);
-      continue;
-    }
-
-    // Load the HTML content into a memory (string)
-    std::ostringstream buffer;
-    buffer << htmlFile.rdbuf();
-    std::string htmlContent = buffer.str();
 
     // Build the HTTP response with the HTML content
     std::ostringstream response;
-    response << "HTTP/1.1 200 OK\r\n"
+    response << "HTTP/1.1 " << page.status << " " << page.reason << "\r\n"
              << "Content-Type: text/html\r\n"
              << "Content-Length: " << htmlContent.size() << "\r\n"
+             << (page.status == 405 ? "Allow: GET\r\n" : "")
+             << "Connection: close\r\n"
              << "\r\n"
              << htmlContent;
 
     // Send the HTTP response to the client
-    send(client_socket, response.str().c_str(), response.str().size(), 0);
+    const std::string out = response.str();
+    send(client_socket, out.c_str(), out.size(), MSG_NOSIGNAL);
 
     // Close the client socket
     close(client_socket);
