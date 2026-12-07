@@ -5,6 +5,7 @@
 #include <iostream>
 #include <sys/socket.h>
 #include <unistd.h>
+#include <utility>
 
 ProxyServer::ProxyServer() {}
 
@@ -14,6 +15,9 @@ void ProxyServer::setPointToPort(int port) { this->httpServerPort = port; }
 void ProxyServer::setProxyPort(int port) { this->proxy_port = port; }
 
 void ProxyServer::setSocket(int socket) { this->proxy_socket = socket; }
+void ProxyServer::setLayers(onion::Layers layers) {
+  this->layers = std::move(layers);
+}
 
 // getters
 std::string ProxyServer::getPointedToIp() { return this->httpServerIP; }
@@ -79,7 +83,7 @@ void ProxyServer::HandleConnection(int clientSocket) {
     return;
   }
 
-  relay(clientSocket, outgoingSocket);
+  relay(clientSocket, outgoingSocket, this->layers);
 
   close(outgoingSocket);
   close(clientSocket);
