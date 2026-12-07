@@ -38,6 +38,20 @@ $(TARGET): $(OBJS) | $(BIN_DIR)
 %.o: %.cpp
 	$(CC) $(CFLAGS) -c $< -o $@
 
+# Unit tests: each tests/test_*.cpp is linked with the sources it tests,
+# without main.cpp
+TEST_BIN_DIR = $(BIN_DIR)/tests
+LIB_OBJS = $(filter-out $(SRC_DIR)/main.o,$(OBJS))
+
+$(TEST_BIN_DIR):
+	mkdir -p $(TEST_BIN_DIR)
+
+$(TEST_BIN_DIR)/test_utils: tests/test_utils.cpp tests/check.h $(SRC_DIR)/utils.o | $(TEST_BIN_DIR)
+	$(CC) $(CFLAGS) -o $@ tests/test_utils.cpp $(SRC_DIR)/utils.o
+
+test: $(TEST_BIN_DIR)/test_utils
+	$(TEST_BIN_DIR)/test_utils
+
 # Debug build with debug symbols
 debug: CFLAGS += -DDEBUG
 debug: clean build
@@ -50,5 +64,5 @@ clean:
 	rm -rf $(BIN_DIR)
 
 # Phony targets
-.PHONY: all build clean debug
+.PHONY: all build clean debug test
 
