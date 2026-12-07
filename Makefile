@@ -49,8 +49,16 @@ $(TEST_BIN_DIR):
 $(TEST_BIN_DIR)/test_utils: tests/test_utils.cpp tests/check.h $(SRC_DIR)/utils.o | $(TEST_BIN_DIR)
 	$(CC) $(CFLAGS) -o $@ tests/test_utils.cpp $(SRC_DIR)/utils.o
 
-test: $(TEST_BIN_DIR)/test_utils
+$(TEST_BIN_DIR)/test_http_server: tests/test_http_server.cpp tests/check.h $(SRC_DIR)/http_server.o | $(TEST_BIN_DIR)
+	$(CC) $(CFLAGS) -o $@ tests/test_http_server.cpp $(SRC_DIR)/http_server.o
+
+test: $(TEST_BIN_DIR)/test_utils $(TEST_BIN_DIR)/test_http_server
 	$(TEST_BIN_DIR)/test_utils
+	$(TEST_BIN_DIR)/test_http_server
+
+# End-to-end: the whole chain, with curl
+e2e: build
+	tests/e2e.sh
 
 # Debug build with debug symbols
 debug: CFLAGS += -DDEBUG
@@ -64,5 +72,5 @@ clean:
 	rm -rf $(BIN_DIR)
 
 # Phony targets
-.PHONY: all build clean debug test
+.PHONY: all build clean debug test e2e
 
