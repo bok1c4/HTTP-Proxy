@@ -1,6 +1,8 @@
 # HTTP-Proxy
 
-[![ci](https://github.com/bok1c4/HTTP-Proxy/actions/workflows/ci.yml/badge.svg)](https://github.com/bok1c4/HTTP-Proxy/actions/workflows/ci.yml)
+HTTP through a chain of 1–5 proxy hops, with onion-style AES-256-GCM layers between them. C++17, OpenSSL.
+
+`systems` · `C++17` `OpenSSL` `threads` · [![ci](https://github.com/bok1c4/HTTP-Proxy/actions/workflows/ci.yml/badge.svg)](https://github.com/bok1c4/HTTP-Proxy/actions/workflows/ci.yml) · [bok1c4.com](https://bok1c4.com/#work)
 
 ## What it is
 
